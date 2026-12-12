@@ -4,6 +4,8 @@
 
 Built for the Vibe Coding Lounge @ DevFest George Town 2026.
 
+**Live:** https://listingshield-blush.vercel.app (Vercel) · https://listingshield-610348758595.asia-southeast1.run.app (Google Cloud Run)
+
 ## Run locally
 
 ```bash
@@ -37,6 +39,14 @@ gcloud run deploy listingshield \
 
 Cloud Build builds the `Dockerfile` (multi-stage, non-root, port 8080). The API key stays server-side. It is only read in `/api/analyze` and never sent to the browser.
 (For production, store it in Secret Manager and use `--set-secrets GEMINI_API_KEY=gemini-key:latest`.)
+
+## Deploy to Vercel
+
+```bash
+npx vercel link
+npx vercel env add GEMINI_API_KEY production
+npx vercel deploy --prod
+```
 
 ## How it works
 
