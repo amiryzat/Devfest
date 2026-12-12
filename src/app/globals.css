@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+/* Design tokens: colours + font only. Do NOT add --spacing-* / --text-* / --radius-* here:
+   in Tailwind v4 those namespaces redefine p-4, text-sm, rounded-lg etc. across the whole app. */
+@theme {
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-ink: #111111;
+  --color-charcoal: #272625;
+  --color-ash: #6d6c6b;
+  --color-stone: #b1b1af;
+  --color-pearl: #ecebea;
+  --color-cream: #f6f5f3;
+  --color-petal: #ffd7f0;
+  --color-mint: #b7efb2;
+  --color-canary: #ffef99;
+  --color-lilac: #e2ddfd;
+  --color-aqua: #99fff9;
+  --color-phoenix: #e8400d;
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Hero atmosphere: phoenix orange -> cream -> violet radial wash */
+.hero-wash {
+  background: radial-gradient(386.06% 162.79% at 3.77% -12.1%, #e8400d 0%, #ffeed8 31.14%, #d0b2ff 81.98%);
+}
+
+:focus-visible {
+  outline: 3px solid #e8400d;
+  outline-offset: 2px;
+}
+/* Containers focused by script (for screen readers) don't need a ring. */
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible { outline: none; }
+
+/* Scanning line shown over thumbnails while Gemini works */
+@keyframes scan {
+  0% { top: 0%; }
+  100% { top: 100%; }
+}
+.scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #e8400d;
+  box-shadow: 0 0 12px 3px rgba(232, 64, 13, 0.45);
+  animation: scan 1.6s ease-in-out infinite alternate;
+}
+
+.gauge-bar {
+  transition: stroke-dashoffset 1.1s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanline { animation: none; top: 50%; }
+  .gauge-bar { transition: none; }
+  * { transition-duration: 0s !important; }
+}
+
+/* ---------- High contrast + large text mode (toggled on <html>) ---------- */
+html.hc { font-size: 118.75%; }
+html.hc body,
+html.hc body * {
+  background-color: #000 !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  color: #fff !important;
+  border-color: #fff !important;
+  box-shadow: none !important;
+}
+html.hc button,
+html.hc a,
+html.hc input,
+html.hc textarea,
+html.hc select {
+  border-width: 2px !important;
+  border-style: solid !important;
+}
+html.hc [data-accent],
+html.hc [data-accent] * { color: #ffe600 !important; }
+html.hc [aria-pressed="true"],
+html.hc [aria-checked="true"],
+html.hc [aria-pressed="true"] *,
+html.hc [aria-checked="true"] * {
+  background-color: #ffe600 !important;
+  color: #000 !important;
+}
+html.hc img { background-color: #fff !important; }
+html.hc .gauge-track { stroke: #555; }
+html.hc .gauge-bar { stroke: #ffe600; }
+html.hc .scanline { background: #ffe600 !important; }
+html.hc :focus-visible { outline-color: #ffe600; }
