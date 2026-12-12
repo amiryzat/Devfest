@@ -60,37 +60,3 @@
   .gauge-bar { transition: none; }
   * { transition-duration: 0s !important; }
 }
-
-/* ---------- High contrast + large text mode (toggled on <html>) ---------- */
-html.hc { font-size: 118.75%; }
-html.hc body,
-html.hc body * {
-  background-color: #000 !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  color: #fff !important;
-  border-color: #fff !important;
-  box-shadow: none !important;
-}
-html.hc button,
-html.hc a,
-html.hc input,
-html.hc textarea,
-html.hc select {
-  border-width: 2px !important;
-  border-style: solid !important;
-}
-html.hc [data-accent],
-html.hc [data-accent] * { color: #ffe600 !important; }
-html.hc [aria-pressed="true"],
-html.hc [aria-checked="true"],
-html.hc [aria-pressed="true"] *,
-html.hc [aria-checked="true"] * {
-  background-color: #ffe600 !important;
-  color: #000 !important;
-}
-html.hc img { background-color: #fff !important; }
-html.hc .gauge-track { stroke: #555; }
-html.hc .gauge-bar { stroke: #ffe600; }
-html.hc .scanline { background: #ffe600 !important; }
-html.hc :focus-visible { outline-color: #ffe600; }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Contrast, ImagePlus, LoaderCircle, ScanSearch, ShieldCheck, X } from "lucide-react";
+import { ImagePlus, LoaderCircle, ScanSearch, ShieldCheck, X } from "lucide-react";
 import { SAMPLE_PRESETS, type SamplePreset } from "@/lib/samples";
 import type { ForensicsReport, ListingCategory, UploadedImagePayload } from "@/types/forensics";
 import ReportView from "./ReportView";
+import ScrambledText from "./ScrambledText";
 
 const CATEGORIES: ListingCategory[] = ["Room / Property Rental", "Electronics / Gadgets", "Vehicles", "Other"];
 const MAX_IMAGES = 4;
@@ -72,7 +73,6 @@ async function presetToPayload(p: SamplePreset): Promise<UploadedImagePayload[]>
 }
 
 export default function ListingShield() {
-  const [highContrast, setHighContrast] = useState(false);
   const [category, setCategory] = useState<ListingCategory>("Room / Property Rental");
   const [askingPrice, setAskingPrice] = useState("");
   const [location, setLocation] = useState("");
@@ -91,15 +91,6 @@ export default function ListingShield() {
   const inflight = useRef<AbortController | null>(null);
   const imagesRef = useRef(images);
   imagesRef.current = images;
-
-  // High-contrast preference survives reloads.
-  useEffect(() => {
-    setHighContrast(localStorage.getItem("ls-hc") === "1");
-  }, []);
-  useEffect(() => {
-    document.documentElement.classList.toggle("hc", highContrast);
-    localStorage.setItem("ls-hc", highContrast ? "1" : "0");
-  }, [highContrast]);
 
   useEffect(() => {
     if (!loading) return;
@@ -242,17 +233,6 @@ export default function ListingShield() {
               <p className="hidden truncate text-xs text-ash sm:block">Listing red-flag inspector for Malaysia</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setHighContrast((v) => !v)}
-            aria-pressed={highContrast}
-            aria-label="High contrast and large text"
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-pearl px-3 py-2.5 text-sm text-ink transition-colors hover:bg-stone/40 sm:px-4"
-          >
-            <Contrast className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">High contrast &amp; large text</span>
-            <span className="sm:hidden" aria-hidden="true">Contrast</span>
-          </button>
         </div>
       </header>
 
@@ -264,12 +244,20 @@ export default function ListingShield() {
               <ScanSearch className="h-3.5 w-3.5" aria-hidden="true" />
               Listing forensics · Powered by Gemini
             </p>
-            <h1
+            <ScrambledText
+              as="h1"
+              textAs="span"
               id="hero-title"
-              className="mx-auto mt-6 max-w-4xl text-[clamp(3rem,11vw,5.25rem)] font-black uppercase leading-[0.85] tracking-[-0.03em] text-ink"
+              className="mx-auto mt-6 max-w-4xl font-sans text-[clamp(3rem,11vw,5.25rem)] font-black uppercase leading-[0.85] tracking-[-0.03em] text-ink"
+              radius={110}
+              duration={1.2}
+              speed={0.5}
+              scrambleChars=".:"
+              clickBurst
+              intro
             >
               Don&apos;t transfer yet.
-            </h1>
+            </ScrambledText>
             <p className="mx-auto mt-6 max-w-2xl text-xl leading-[1.3] tracking-[-0.02em] text-ink sm:text-[1.75rem] sm:leading-[1.15]">
               Check any Carousell, Facebook, Mudah or iBilik listing before you send a single ringgit.
             </p>

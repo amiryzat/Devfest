@@ -1,0 +1,23 @@
+/* Layered so Tailwind utilities on the element always win (unlayered CSS would beat them in Tailwind v4).
+   The React Bits demo sizing (margin: 7vw, max-width: 800px, clamp font-size) is dropped: the caller sizes it. */
+@layer components {
+  .scrambled-text {
+    font-family: monospace;
+  }
+
+  .scrambled-text-visual {
+    display: block;
+  }
+
+  .scrambled-text-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}

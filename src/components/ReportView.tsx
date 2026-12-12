@@ -111,7 +111,7 @@ function TrustGauge({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-x-0 bottom-0 text-center" aria-hidden="true">
-        <span className="text-5xl leading-none tracking-[-0.04em] tabular-nums" data-accent>
+        <span className="text-5xl leading-none tracking-[-0.04em] tabular-nums">
           {shown}
         </span>
         <span className="text-sm text-ink/60">/100</span>
@@ -222,7 +222,6 @@ export default function ReportView({ report }: { report: ForensicsReport }) {
             <p
               id="verdict-label"
               className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium tracking-[0.02em] text-ink"
-              data-accent
             >
               <RiskIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
               {risk.label}

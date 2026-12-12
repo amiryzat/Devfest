@@ -65,6 +65,6 @@ npx vercel deploy --prod
 
 **Key Feature 2: Seller Interrogation Script & Safe Meet-up Checklist.** Turns the exact flaws found into 3 polite, hard-to-fake proof requests (e.g. "a 10-second video with today's date on paper"). Switch between English, Bahasa Melayu and casual Manglish, copy each one or all 3, or send straight to WhatsApp. Also gives a 4–5 step listing-specific safety checklist you can tick off (Semak Mule account check, IMEI check, COD testing).
 
-**Accessibility:** read-verdict-aloud (Web Speech API), high-contrast + large-text mode, risk never shown by colour alone (icon + text label), full keyboard navigation, screen-reader labels and live regions, reduced-motion support, mobile-first layout.
+**Accessibility:** read-verdict-aloud (Web Speech API), WCAG AA colour contrast throughout, risk never shown by colour alone (icon + text label), full keyboard navigation, screen-reader labels and live regions, reduced-motion support, mobile-first layout.
 
 **Google tech:** Gemini 3.5 Flash with automatic Flash-Lite failover (multimodal vision + structured JSON output) via `@google/genai`, deployed on Google Cloud Run.
