@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, LoaderCircle, ScanSearch, ShieldCheck, X } from "lucide-react";
+import { Check, ImagePlus, LoaderCircle, ScanSearch, ShieldCheck, X } from "lucide-react";
 import { SAMPLE_PRESETS, type SamplePreset } from "@/lib/samples";
-import type { ForensicsReport, ListingCategory, UploadedImagePayload } from "@/types/forensics";
+import type { ExtractedListing, ForensicsReport, ListingCategory, UploadedImagePayload } from "@/types/forensics";
 import ReportView from "./ReportView";
 import ScrambledText from "./ScrambledText";
 
@@ -73,7 +73,7 @@ async function presetToPayload(p: SamplePreset): Promise<UploadedImagePayload[]>
 }
 
 export default function ListingShield() {
-  const [category, setCategory] = useState<ListingCategory>("Room / Property Rental");
+  const [category, setCategory] = useState<ListingCategory | "">(""); // "" = auto-detect from the screenshot
   const [askingPrice, setAskingPrice] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
@@ -81,6 +81,7 @@ export default function ListingShield() {
   const [presetId, setPresetId] = useState<string | undefined>();
   const [dragOver, setDragOver] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reading, setReading] = useState<"" | "reading" | "done">("");
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -89,6 +90,7 @@ export default function ListingShield() {
   const fileInput = useRef<HTMLInputElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   const inflight = useRef<AbortController | null>(null);
+  const extractInflight = useRef<AbortController | null>(null);
   const imagesRef = useRef(images);
   imagesRef.current = images;
 
@@ -98,6 +100,33 @@ export default function ListingShield() {
     const t = setInterval(() => setStep((s) => Math.min(s + 1, SCAN_STEPS.length - 1)), 1800);
     return () => clearInterval(t);
   }, [loading]);
+
+  // Read the screenshot right after it's added so the form fills itself. Never overwrites what the user typed.
+  const readScreenshot = useCallback(async (imgs: UploadedImagePayload[]) => {
+    extractInflight.current?.abort();
+    const controller = new AbortController();
+    extractInflight.current = controller;
+    setReading("reading");
+    try {
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ images: imgs }),
+        signal: controller.signal,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (controller !== extractInflight.current) return;
+      const ex: ExtractedListing | undefined = res.ok ? data.extracted : undefined;
+      if (!ex) return setReading("");
+      if (ex.category) setCategory((c) => c || ex.category);
+      if (ex.askingPrice) setAskingPrice((v) => (v.trim() ? v : ex.askingPrice));
+      if (ex.location) setLocation((v) => (v.trim() ? v : ex.location));
+      if (ex.listingText) setDescription((v) => (v.trim() ? v : ex.listingText));
+      setReading(ex.category || ex.askingPrice || ex.location || ex.listingText ? "done" : "");
+    } catch {
+      if (controller === extractInflight.current) setReading("");
+    }
+  }, []);
 
   const addFiles = useCallback(async (files: File[]) => {
     setNotice("");
@@ -117,7 +146,8 @@ export default function ListingShield() {
     const payloads = await Promise.all(accepted.map(fileToPayload));
     setPresetId(undefined);
     setImages((prev) => [...prev, ...payloads].slice(0, MAX_IMAGES));
-  }, []);
+    void readScreenshot([...imagesRef.current, ...payloads].slice(0, MAX_IMAGES));
+  }, [readScreenshot]);
 
   // Cmd/Ctrl+V anywhere on the page adds screenshots.
   useEffect(() => {
@@ -132,7 +162,7 @@ export default function ListingShield() {
   }, [addFiles]);
 
   async function analyze(payload: {
-    category: ListingCategory;
+    category: ListingCategory | "";
     askingPrice: string;
     location: string;
     description: string;
@@ -170,7 +200,7 @@ export default function ListingShield() {
         if (!payload.askingPrice.trim() && ex.askingPrice) setAskingPrice(ex.askingPrice);
         if (!payload.location.trim() && ex.location) setLocation(ex.location);
         if (!payload.description.trim() && ex.listingText) setDescription(ex.listingText);
-        if (!payload.description.trim() && ex.category) setCategory(ex.category);
+        if (!payload.category && ex.category) setCategory(ex.category);
       }
       requestAnimationFrame(() => {
         reportRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -187,6 +217,8 @@ export default function ListingShield() {
   }
 
   async function runPreset(p: SamplePreset) {
+    extractInflight.current?.abort();
+    setReading("");
     const imgs = await presetToPayload(p);
     setCategory(p.category);
     setAskingPrice(p.askingPrice);
@@ -255,6 +287,8 @@ export default function ListingShield() {
               scrambleChars=".:"
               clickBurst
               intro
+              loop
+              loopDelay={4}
             >
               Don&apos;t transfer yet.
             </ScrambledText>
@@ -391,6 +425,19 @@ export default function ListingShield() {
                             <X className="h-4 w-4" aria-hidden="true" />
                           </button>
                         )}
+
+                {reading && (
+                  <p role="status" className="flex items-center gap-2 text-sm text-ink">
+                    {reading === "reading" ? (
+                      <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    {reading === "reading"
+                      ? "Reading your screenshot…"
+                      : "Filled in from your screenshot. Check the fields, then inspect."}
+                  </p>
+                )}
                       </li>
                     ))}
                   </ul>
@@ -401,11 +448,12 @@ export default function ListingShield() {
                     <select
                       value={category}
                       onChange={(e) => {
-                        setCategory(e.target.value as ListingCategory);
+                        setCategory(e.target.value as ListingCategory | "");
                         edited();
                       }}
                       className={inputCls}
                     >
+                      <option value="">Auto-detect from screenshot</option>
                       {CATEGORIES.map((c) => (
                         <option key={c}>{c}</option>
                       ))}

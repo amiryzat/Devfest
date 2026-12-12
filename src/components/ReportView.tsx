@@ -10,6 +10,7 @@ import {
   Info,
   MessageCircle,
   OctagonAlert,
+  Search,
   ShieldCheck,
   Square,
   TriangleAlert,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import type {
   ForensicsReport,
+  MarketCheck,
   PhotoVsTextCheck,
   RedFlagCategory,
   RedFlagSeverity,
@@ -50,6 +52,79 @@ const STATUS: Record<PhotoVsTextCheck["status"], { label: string; Icon: typeof S
   unverified: { label: "Not shown", Icon: CircleHelp, cls: "bg-canary" },
   contradiction: { label: "Contradicts photos", Icon: CircleX, cls: "bg-petal" },
 };
+
+const PRICE: Record<MarketCheck["verdict"], { label: string; cls: string }> = {
+  below: { label: "Below market", cls: "bg-petal" },
+  fair: { label: "Around market price", cls: "bg-mint" },
+  above: { label: "Above market", cls: "bg-canary" },
+  unknown: { label: "Not enough price data", cls: "bg-pearl" },
+};
+
+const fmtRM = (n: number) => `RM${n.toLocaleString("en-MY")}`;
+
+function MarketCard({ m }: { m: MarketCheck }) {
+  const v = PRICE[m.verdict];
+  const hasRange = m.lowRM !== null && m.highRM !== null;
+  // Position of the asking price on a scale that spans the range with some margin either side.
+  let marker: number | null = null;
+  if (hasRange && m.askingRM !== null) {
+    const span = Math.max(1, m.highRM! - m.lowRM!);
+    const min = m.lowRM! - span * 0.6;
+    const max = m.highRM! + span * 0.6;
+    marker = Math.min(100, Math.max(0, ((m.askingRM - min) / (max - min)) * 100));
+  }
+  const rangeLeft = 100 * (0.6 / 2.2);
+  const rangeWidth = 100 * (1 / 2.2);
+  return (
+    <Card title="Market check" subtitle="Live Google Search for current prices in Malaysia, compared with this listing.">
+      <p className="text-lg leading-[1.25] tracking-[-0.01em]">{m.item}</p>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl bg-cream p-3">
+          <p className={`${eyebrow} text-ash`}>Typical price now</p>
+          <p className="mt-1 text-sm text-ink">{hasRange ? `${fmtRM(m.lowRM!)} – ${fmtRM(m.highRM!)}` : "Not found"}</p>
+        </div>
+        <div className="rounded-xl bg-cream p-3">
+          <p className={`${eyebrow} text-ash`}>This listing</p>
+          <p className="mt-1 text-sm text-ink">{m.askingRM !== null ? fmtRM(m.askingRM) : "Not visible"}</p>
+        </div>
+        <div className="col-span-2 flex items-center sm:col-span-1">
+          <span className={`inline-flex rounded-full px-3 py-1.5 text-sm text-ink ${v.cls}`}>{v.label}</span>
+        </div>
+      </div>
+      {marker !== null && (
+        <div className="relative mt-5 h-2 rounded-full bg-pearl" aria-hidden="true">
+          <div className="absolute inset-y-0 rounded-full bg-mint" style={{ left: `${rangeLeft}%`, width: `${rangeWidth}%` }} />
+          <div className="absolute -top-1.5 h-5 w-1.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: `${marker}%` }} />
+        </div>
+      )}
+      {m.summary && <p className="mt-4 text-sm leading-[1.45] text-ash">{m.summary}</p>}
+      <div className="mt-4">
+        <p className={`${eyebrow} flex items-center gap-1.5 text-ash`}>
+          <Search className="h-3.5 w-3.5" aria-hidden="true" /> Searched Google for
+        </p>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {m.searches.map(({ query, url }) => (
+            <li key={query}>
+              {url ? (
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex rounded-full border border-ink/15 px-2.5 py-1 text-xs text-ink underline-offset-2 transition-colors hover:bg-cream hover:underline"
+                >
+                  {query}
+                  <span className="sr-only"> (Google results, opens in a new tab)</span>
+                </a>
+              ) : (
+                <span className="inline-flex rounded-full border border-ink/10 px-2.5 py-1 text-xs text-ink">{query}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Card>
+  );
+}
 
 const LANGS: { id: ScriptLanguage; label: string; speechLang: string }[] = [
   { id: "en", label: "English", speechLang: "en-GB" },
@@ -241,6 +316,8 @@ export default function ReportView({ report }: { report: ForensicsReport }) {
           </div>
         </div>
       </section>
+
+      {report.marketCheck && <MarketCard m={report.marketCheck} />}
 
       {/* ---------- What Gemini read from the screenshot ---------- */}
       {report.extracted && (

@@ -1,6 +1,8 @@
 import type {
+  ExtractedListing,
   ForensicsReport,
   ListingCategory,
+  MarketCheck,
   PhotoVsTextCheck,
   RedFlag,
   RedFlagCategory,
@@ -67,14 +69,7 @@ export function normalizeReport(raw: unknown): ForensicsReport {
     }));
 
   const strings = (v: unknown, max: number) => arr(v).map((s) => str(s)).filter(Boolean).slice(0, max);
-  const ex = obj(r.extracted);
-  const extracted = {
-    platform: str(ex.platform),
-    category: pick(ex.category, LISTING_CATEGORIES, "" as const),
-    askingPrice: str(ex.askingPrice).replace(/[^\d.]/g, ""),
-    location: str(ex.location),
-    listingText: str(ex.listingText).slice(0, 2000),
-  };
+  const extracted = normalizeExtracted(r.extracted);
   const hasExtracted = Object.values(extracted).some(Boolean);
 
   const verdictHeadline = str(r.verdictHeadline, "Review the findings below before you pay.");
@@ -91,5 +86,54 @@ export function normalizeReport(raw: unknown): ForensicsReport {
     verificationQuestions,
     safeChecklist: strings(r.safeChecklist, 5),
     analyzedAt: new Date().toISOString(),
+  };
+}
+
+export function normalizeExtracted(raw: unknown): ExtractedListing {
+  const ex = obj(raw);
+  return {
+    platform: str(ex.platform),
+    category: pick(ex.category, LISTING_CATEGORIES, "" as const),
+    askingPrice: str(ex.askingPrice).replace(/[^\d.]/g, ""),
+    location: str(ex.location),
+    listingText: str(ex.listingText).slice(0, 2000),
+  };
+}
+
+const VERDICTS: MarketCheck["verdict"][] = ["below", "fair", "above", "unknown"];
+const rm = (v: unknown) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/** Market data is only shown if Gemini really searched Google; otherwise it's model memory and we drop it. */
+export function normalizeMarket(raw: unknown, searchQueries: unknown, suggestionsHtml: unknown): MarketCheck | null {
+  const m = obj(raw);
+  const queries = arr(searchQueries).map((q) => str(q)).filter(Boolean).slice(0, 4);
+  if (!queries.length) return null;
+  let lowRM = rm(m.usedMarketLowRM);
+  let highRM = rm(m.usedMarketHighRM);
+  if (lowRM && highRM && lowRM > highRM) [lowRM, highRM] = [highRM, lowRM];
+  const summary = str(m.summary);
+  if (!lowRM && !highRM && !summary) return null;
+  // Google's "Search suggestions" widget: keep its official chip links (https Google hosts only).
+  const links = new Map<string, string>();
+  for (const [, href, label] of str(suggestionsHtml).matchAll(/<a[^>]*class="chip"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const text = label.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+    try {
+      const u = new URL(href.replace(/&amp;/g, "&"));
+      if (text && u.protocol === "https:" && (u.hostname === "google.com" || u.hostname.endsWith(".google.com"))) links.set(text, u.href);
+    } catch {
+      /* not a URL: skip */
+    }
+  }
+  return {
+    item: str(m.item, "This listing"),
+    lowRM,
+    highRM,
+    askingRM: rm(m.askingPriceRM),
+    verdict: pick(m.priceVerdict, VERDICTS, "unknown"),
+    summary,
+    searches: queries.map((query) => ({ query, ...(links.get(query) ? { url: links.get(query) } : {}) })),
   };
 }

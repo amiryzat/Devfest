@@ -1,6 +1,6 @@
 // Self-check for report normalization. Run: npm run check
 import assert from "node:assert/strict";
-import { normalizeReport, riskFromScore } from "../src/lib/report.ts";
+import { normalizeMarket, normalizeReport, riskFromScore } from "../src/lib/report.ts";
 import { FALLBACK_REPORTS } from "../src/lib/fallbacks.ts";
 
 assert.equal(riskFromScore(100), "LOW_RISK");
@@ -40,6 +40,18 @@ assert.deepEqual(ex, { platform: "Facebook", category: "", askingPrice: "1250", 
 assert.throws(() => normalizeReport({ trustScore: "abc" }));
 assert.throws(() => normalizeReport({ trustScore: null }));
 assert.throws(() => normalizeReport(null));
+
+// Market check: only kept when Gemini actually searched; bad numbers cleaned.
+assert.equal(normalizeMarket({ usedMarketLowRM: 2800, usedMarketHighRM: 3300, summary: "x" }, [], ""), null, "no search -> no card");
+const html = '<style>.chip{}</style><a class="chip" href="https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc?x=1&amp;y=2">q1</a>'
+  + '<a class="chip" href="javascript:alert(1)">q2</a><a class="chip" href="https://evil.example/x">q2</a>';
+const mk = normalizeMarket({ item: "iPhone", usedMarketLowRM: "3300", usedMarketHighRM: 2800, askingPriceRM: 0, priceVerdict: "cheap", summary: "s" }, ["q1", "", "q2"], html);
+assert.deepEqual([mk.lowRM, mk.highRM, mk.askingRM, mk.verdict], [2800, 3300, null, "unknown"]);
+assert.deepEqual(mk.searches, [
+  { query: "q1", url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc?x=1&y=2" },
+  { query: "q2" }, // javascript: and non-Google links are dropped
+]);
+assert.equal(normalizeMarket({}, ["q"], ""), null, "searched but nothing usable -> no card");
 
 // Bundled demo fallbacks must be valid reports whose risk level matches the score.
 for (const [id, rep] of Object.entries(FALLBACK_REPORTS)) {

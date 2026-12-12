@@ -5,7 +5,7 @@
 // Source: React Bits <ScrambledText /> (JavaScript + CSS variant).
 // ListingShield changes (marked below): `as` / `id` / `textAs` props so it can BE the page <h1>
 // (a <div><p> inside an <h1> is invalid HTML), and pointer scramble / click bursts are skipped
-// under prefers-reduced-motion like the intro already was.
+// under prefers-reduced-motion like the intro already was; optional `loop` auto-replays the decode.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
@@ -44,6 +44,8 @@ const ScrambledText = ({
   as: Root = 'div', // ListingShield: wrapper element, e.g. "h1"
   textAs: TextTag = 'p', // ListingShield: inner text element ("span" inside headings)
   id = '', // ListingShield: lets aria-labelledby point at the heading
+  loop = false, // ListingShield: replay the decode on its own (touch screens have no hover)
+  loopDelay = 4, // ListingShield: seconds of rest between loops
   children
 }) => {
   const rootRef = useRef(null);
@@ -136,6 +138,26 @@ const ScrambledText = ({
       io.observe(root);
       decode = timeline;
       observer = io;
+    }
+
+    // ListingShield: auto-replay. Skipped off-screen, in hidden tabs, while the pointer plays with it, and for reduced motion.
+    let loopTimer = 0;
+    let loopIO = null;
+    let onScreen = true;
+    if (loop && !reduce) {
+      const replay = () => {
+        if (!onScreen || document.hidden || pointer.inside) return;
+        const length = settingsRef.current.duration;
+        glyphs.forEach((glyph, index) => {
+          const reveal = 0.15 + length * (0.75 * (index / glyphs.length) + 0.25 * Math.random());
+          gsap.to(glyph, scramble(index, reveal + 0.1, reveal));
+        });
+      };
+      loopIO = new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+      });
+      loopIO.observe(root);
+      loopTimer = window.setInterval(replay, (settingsRef.current.duration + loopDelay) * 1000);
     }
 
     const offsetOf = el => {
@@ -359,12 +381,14 @@ const ScrambledText = ({
       cancelAnimationFrame(raf);
       cancelAnimationFrame(moveFrame);
       observer?.disconnect();
+      window.clearInterval(loopTimer);
+      loopIO?.disconnect();
       decode?.kill();
       gsap.killTweensOf(glyphs);
       resetRef.current = () => {};
       split.revert();
     };
-  }, [intro, textKey, fontsReady]);
+  }, [intro, textKey, fontsReady, loop, loopDelay]);
 
   useEffect(() => {
     resetRef.current();

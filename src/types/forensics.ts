@@ -45,8 +45,23 @@ export interface ExtractedListing {
   listingText: string;
 }
 
+export type PriceVerdict = "below" | "fair" | "above" | "unknown";
+
+/** Live price comparison from Gemini + Google Search grounding (Vertex AI). */
+export interface MarketCheck {
+  item: string;
+  lowRM: number | null;
+  highRM: number | null;
+  askingRM: number | null;
+  verdict: PriceVerdict;
+  summary: string;
+  /** What Gemini searched, each linked to Google's own grounding redirect to the results when available. */
+  searches: { query: string; url?: string }[];
+}
+
 export interface ForensicsReport {
   extracted?: ExtractedListing;
+  marketCheck?: MarketCheck;
   trustScore: number;
   riskLevel: RiskLevel;
   verdictHeadline: string;
@@ -68,7 +83,8 @@ export interface UploadedImagePayload {
 }
 
 export interface AnalyzeRequestPayload {
-  category: ListingCategory;
+  /** "" = not chosen: detect it from the screenshot. */
+  category: ListingCategory | "";
   askingPrice: string;
   location: string;
   description: string;
